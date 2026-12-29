@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     database_url: str | None = None      # None: in-memory store (tests, local demo)
     model_provider: str = "offline"      # the judge is a deterministic rubric; "bedrock" is reserved for a judge model
-    sample_rate: float = 0.02            # PRD: sample 2% of daily conversations
+    sample_rate: float = 0.02            # sample 2% of daily conversations
     aws_region: str = "us-east-1"
     evaluation_bucket: str = "eval-sampled-conversations"   # S3 bucket for sampled conversations (adapter only)
 

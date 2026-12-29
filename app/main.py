@@ -24,8 +24,7 @@ app = FastAPI(
     version="0.1.0",
     description="Samples 2% of daily conversations with PII removed, scores them against a rubric with reasons, "
                 "groups low scores into themes, records user feedback, and proposes weekly improvements. No change "
-                "is applied without the service owner's decision. A LangGraph workflow holds the gate. "
-                "PRD: PRD-CH45-CONTINUOUS-EVAL-FEEDBACK.",
+                "is applied without the service owner's decision. A LangGraph workflow holds the gate.",
 )
 
 

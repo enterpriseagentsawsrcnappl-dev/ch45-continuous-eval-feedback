@@ -6,8 +6,6 @@ feedback against answers, and produces a weekly improvement list. The service ow
 and no change is applied by this service. The weekly workflow is a LangGraph graph with that owner gate.
 All conversations and labels are synthetic.
 
-PRD: [PRD-CH45-CONTINUOUS-EVAL-FEEDBACK](../../../PRDs/PRD-CH45-CONTINUOUS-EVAL-FEEDBACK.md)
-
 ## Architecture
 
 ```
@@ -54,6 +52,59 @@ Errors use `{"code", "message"}`.
 | `scores.explain` | read | score and reason for one sample |
 | `improvement.decide` | decide | owner decision on a proposal |
 
+## Architecture and flow diagrams
+
+Short forms are below. Full versions are in `docs/`.
+
+```mermaid
+flowchart LR
+    Client["HTTP client"] --> API["app/main.py routes"]
+    Host["MCP host"] --> MCP["app/mcp_server.py tools"]
+    API --> Flow["app/agent.py EvaluationWorkflow"]
+    MCP --> Flow
+    Flow --> Tools["app/tools.py sampling and proposals"]
+    Tools --> Store["app/store.py Store"]
+```
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant API as app/main.py
+    participant F as EvaluationWorkflow
+    C->>API: POST /v1/evaluations/runs (eval-operator)
+    API->>F: run()
+    F-->>API: proposals, awaiting_owner_decision
+    API-->>C: 201 RunOut
+    C->>API: POST /v1/improvements/{id}/decision (service-owner)
+    API-->>C: 200 ProposalOut, applied false
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> sample
+    sample --> judge
+    judge --> themes
+    themes --> propose
+    propose --> gate
+    gate --> [*]: awaiting_owner_decision
+```
+
+```mermaid
+sequenceDiagram
+    participant Host as MCP host
+    participant Srv as app/mcp_server.py
+    participant T as app/tools.py
+    Host->>Srv: improvement.decide (role, proposal_id, decision)
+    Srv->>T: decide_proposal, authorize(decide)
+    T-->>Srv: updated proposal or PermissionError
+    Srv-->>Host: proposal or tool error
+```
+
+- [Architecture](docs/architecture.md)
+- [Request flow](docs/request-flow.md)
+- [Agentic flow](docs/agentic-flow.md)
+- [MCP and agent invocations](docs/mcp-agent-invocations.md)
+
 ## Run with Docker Compose
 
 ```
@@ -62,7 +113,7 @@ curl -X POST -H 'X-Role: eval-operator' http://localhost:19045/v1/evaluations/ru
 curl -H 'X-Role: auditor' http://localhost:19045/v1/agreement
 ```
 
-Postgres (pgvector image; this PRD needs no vector columns) listens on port 25045. The demo database
+Postgres (pgvector image; no vector columns are needed) listens on port 25045. The demo database
 password in `docker-compose.yml` is local only.
 
 ## Tests
@@ -74,7 +125,7 @@ python -m pytest -q tests/unit --cov=app --cov-report=term
 Measured: **26 passed**. Line coverage of `app/`: **89%** overall; **92%** excluding `app/aws.py`
 (AWS adapter, excluded by convention; no unit tests).
 
-PRD acceptance criteria covered by tests:
+Acceptance criteria covered by tests:
 - PII removal is tested on seeded data, zero leaks (`test_pii_removal_leaves_zero_leaks_on_seeded_data`, all 1,400 seeded conversations)
 - judge scores agree with human scores for at least 80% of 50 samples (`test_agreement_is_at_least_80_percent_on_fifty_labels`).
   The human labels are synthetic: 41 of 50 match the judge within one point, by construction.
